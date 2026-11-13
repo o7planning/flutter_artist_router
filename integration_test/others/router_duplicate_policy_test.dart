@@ -1,11 +1,13 @@
 part of '../__router_main_test.dart';
 
 Future<void> runDuplicatePolicyTests() async {
-  // Hàm phụ trợ để dựng App nhanh cho từng Policy
+  // Helper to mount a minimal router app for each duplicate policy case.
   Future<void> setupDuplicateTest(
     WidgetTester tester,
-    DuplicateRoutePolicy policy,
-  ) async {
+    DuplicateRoutePolicy policy, {
+    void Function(Object? result)? onToAAgainResult,
+    void Function(Object error)? onToAAgainError,
+  }) async {
     final bridge = TestRouterBridge();
     Utils.router = FlutterArtistRouter(
       bridge: bridge,
@@ -24,7 +26,18 @@ Future<void> runDuplicatePolicyTests() async {
           path: "/a",
           builder: (c, s) => ElevatedButton(
             key: const Key("btnToA_Again"),
-            onPressed: () => Utils.router!.to("/a"),
+            onPressed: () async {
+              try {
+                final result = await Utils.router!.to("/a");
+                onToAAgainResult?.call(result);
+              } catch (error) {
+                if (onToAAgainError != null) {
+                  onToAAgainError(error);
+                } else {
+                  rethrow;
+                }
+              }
+            },
             child: const Text("Go to A Again"),
           ),
         ),
@@ -44,18 +57,27 @@ Future<void> runDuplicatePolicyTests() async {
   // --- 1. SKIP ---
   testWidgets('Duplicate Policy: SKIP', (WidgetTester tester) async {
     print("*** START: Duplicate SKIP");
-    await setupDuplicateTest(tester, DuplicateRoutePolicy.skip);
+    bool skipCompleted = false;
+    Object? skipResult = 'UNSET';
 
-    await Utils.pressByKey(tester: tester, key: 'btnToA'); // Lần 1 vào A
+    await setupDuplicateTest(
+      tester,
+      DuplicateRoutePolicy.skip,
+      onToAAgainResult: (result) {
+        skipCompleted = true;
+        skipResult = result;
+      },
+    );
+
+    await Utils.pressByKey(tester: tester, key: 'btnToA');
     expect(Utils.router!.stack.length, 2);
 
-    await Utils.pressByKey(
-      tester: tester,
-      key: 'btnToA_Again',
-    ); // Lần 2 (bị Skip)
+    await Utils.pressByKey(tester: tester, key: 'btnToA_Again');
     await tester.pumpAndSettle();
 
-    expect(Utils.router!.stack.length, 2); // Vẫn chỉ có [Home, A]
+    expect(Utils.router!.stack.length, 2);
+    expect(skipCompleted, isTrue);
+    expect(skipResult, isNull);
     print("Scenario 1: Skip PASSED");
   });
 
@@ -64,17 +86,14 @@ Future<void> runDuplicatePolicyTests() async {
     print("*** START: Duplicate OVERWRITE");
     await setupDuplicateTest(tester, DuplicateRoutePolicy.overwrite);
 
-    await Utils.pressByKey(tester: tester, key: 'btnToA'); // [Home, A(1)]
+    await Utils.pressByKey(tester: tester, key: 'btnToA');
     final oldId = Utils.router!.stack.last.id;
 
-    await Utils.pressByKey(tester: tester, key: 'btnToA_Again'); // [Home, A(2)]
+    await Utils.pressByKey(tester: tester, key: 'btnToA_Again');
     await tester.pumpAndSettle();
 
     expect(Utils.router!.stack.length, 2);
-    expect(
-      Utils.router!.stack.last.id != oldId,
-      isTrue,
-    ); // ID phải mới (đã ghi đè)
+    expect(Utils.router!.stack.last.id != oldId, isTrue);
     print("Scenario 2: Overwrite PASSED");
   });
 
@@ -87,36 +106,35 @@ Future<void> runDuplicatePolicyTests() async {
     await Utils.pressByKey(tester: tester, key: 'btnToA_Again');
     await tester.pumpAndSettle();
 
-    expect(Utils.router!.stack.length, 3); // Chấp nhận [Home, A, A]
+    expect(Utils.router!.stack.length, 3);
     print("Scenario 3: AutoSuffix PASSED");
   });
 
   // --- 4. THROW ERROR ---
   testWidgets('Duplicate Policy: THROW ERROR', (WidgetTester tester) async {
     print("*** START: Duplicate THROW ERROR");
-    await setupDuplicateTest(tester, DuplicateRoutePolicy.throwError);
+    Object? capturedError;
 
-    // 1. Vào trang A lần đầu (Thành công)
-    await Utils.pressByKey(tester: tester, key: 'btnToA');
-    await tester.pumpAndSettle();
-
-    dynamic capturedError;
-
-    await runZonedGuarded(
-      () async {
-        await tester.tap(find.byKey(const Key("btnToA_Again")));
-        await tester.pump(); // trigger callback
-      },
-      (error, stack) {
+    await setupDuplicateTest(
+      tester,
+      DuplicateRoutePolicy.throwError,
+      onToAAgainError: (error) {
         capturedError = error;
       },
     );
 
-    // Kiểm tra xem có đúng là ném ra lỗi trùng lặp không
+    await Utils.pressByKey(tester: tester, key: 'btnToA');
+    expect(Utils.router!.stack.length, 2);
+
+    // Capture the error inside the button callback instead of wrapping
+    // tester.tap()/tester.pump() in runZonedGuarded, keeping TestAsyncUtils clean.
+    await Utils.pressByKey(tester: tester, key: 'btnToA_Again');
+    await tester.pumpAndSettle();
+
     expect(capturedError, isNotNull);
     print("********* capturedError: $capturedError");
     expect(capturedError, isA<DuplicateRouteError>());
-
+    expect(Utils.router!.stack.length, 2);
     print("Scenario 4: ThrowError PASSED (Exception caught correctly)");
   });
 }
