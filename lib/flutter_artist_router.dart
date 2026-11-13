@@ -11,6 +11,7 @@ export 'package:flutter_web_plugins/url_strategy.dart'
     if (dart.library.io) 'src/url_strategy_non_web.dart'
     show setUrlStrategy, PathUrlStrategy;
 
+part 'src/enums/fa_sub_route_policy.dart';
 part 'src/core/duplicate_route_error.dart';
 part 'src/core/fa_dialog_page.dart';
 part 'src/core/fa_route.dart';

@@ -17,6 +17,7 @@ part 'dialogs/router_off_all_dialog_test.dart';
 part 'guards/router_guard_chain_test.dart';
 part 'guards/router_guards_test.dart';
 part 'guards/router_initial_guards_test.dart';
+part 'guards/router_sub_route_origin_test.dart';
 // Parts of the main test suite
 part 'lifecycle/router_lifecycle_simulation_test.dart';
 part 'navigation/router_dynamic_build_test.dart';
@@ -81,6 +82,7 @@ void main() {
     runChaosTests();
     runHistoryTests();
     runDuplicatePolicyTests();
+    runSubRouteOriginTests();
 
     runNestedParamsTests();
 
