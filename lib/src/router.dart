@@ -294,7 +294,9 @@ class FlutterArtistRouter extends ChangeNotifier {
             completer: completer,
           );
         }
-        // Complete pending caller completer so awaiting navigation never hangs.
+        // When a guard blocks navigation and either redirects or stays on the
+        // current route, forward or complete the caller's completer so awaiting
+        // `to` / `showDialog` calls never hang indefinitely.
         if (completer != null && !completer.isCompleted) {
           completer.complete(null);
         }
