@@ -266,6 +266,21 @@ class FlutterArtistRouter extends ChangeNotifier {
       params: pathParams,
       queryParams: uri.queryParameters,
     );
+    // final allGuards = [...globalGuards, ...route.guards];
+    // for (final guard in allGuards) {
+    //   if (!await guard.canActivate(state)) {
+    //     final redirectPath = await guard.redirect(state);
+    //     if (redirectPath != null && redirectPath != path) {
+    //       return _internalGo(
+    //         redirectPath,
+    //         action: NavigationAction.replace,
+    //         clearStack: clearStack,
+    //       );
+    //     }
+    //     return;
+    //   }
+    // }
+
     final allGuards = [...globalGuards, ...route.guards];
     for (final guard in allGuards) {
       if (!await guard.canActivate(state)) {
@@ -273,9 +288,15 @@ class FlutterArtistRouter extends ChangeNotifier {
         if (redirectPath != null && redirectPath != path) {
           return _internalGo(
             redirectPath,
+            extra: extra,
             action: NavigationAction.replace,
             clearStack: clearStack,
+            completer: completer,
           );
+        }
+        // Complete pending caller completer so awaiting navigation never hangs.
+        if (completer != null && !completer.isCompleted) {
+          completer.complete(null);
         }
         return;
       }
