@@ -262,6 +262,8 @@ class FlutterArtistRouter extends ChangeNotifier {
     if (route == null) throw Exception("Route $path not found.");
 
     final state = FaRouteState(
+      path: cleanPath,
+      matchedPath: matchedPath,
       extra: extra,
       params: pathParams,
       queryParams: uri.queryParameters,
